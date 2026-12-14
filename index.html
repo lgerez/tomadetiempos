@@ -818,32 +818,41 @@ function agregarOperador() {
   msg.style.color = "#555";
   msg.textContent = "Guardando en la planilla...";
   const sector = currentSector;
-  // JSONP: así la app se entera si el script realmente guardó
-  const cb = "cbAdd_" + Date.now();
-  const sc = document.createElement("script");
-  let terminado = false;
-  const fin = () => { terminado = true; delete window[cb]; sc.remove(); };
-  window[cb] = (res) => {
-    fin();
-    if (res && res.ok) {
-      if (!sector.operadores.some(x => x.toLowerCase() === nombre.toLowerCase())) sector.operadores.push(nombre);
-      if (sector === currentSector) { refrescarOperadores(nombre); toggleAddOp(false); }
-    } else {
-      msg.style.color = "";
-      msg.textContent = "No se pudo guardar en la planilla: " + ((res && res.error) || "el script no respondió bien") + ". Avisá a IT.";
-    }
+  const btnOk = document.querySelector(".add-op-ok");
+  btnOk.disabled = true;
+
+  // 1) Enviar el pedido (no importa el formato de la respuesta)
+  fetch(sector.scriptUrl + "?" + new URLSearchParams({ action: "agregarOperador", nombre }).toString(), { mode: "no-cors" }).catch(() => {});
+
+  // 2) Verificar leyendo la planilla: solo se confirma si el nombre realmente está
+  let intentos = 0;
+  const verificar = () => {
+    intentos++;
+    const cb = "cbVer_" + Date.now();
+    const sc = document.createElement("script");
+    const fin = () => { delete window[cb]; sc.remove(); };
+    const reintentar = () => {
+      if (intentos < 4) setTimeout(verificar, 2000);
+      else {
+        btnOk.disabled = false;
+        msg.style.color = "";
+        msg.textContent = "No se pudo confirmar que se guardó en la planilla. Revisá la hoja Datos antes de repetirlo.";
+      }
+    };
+    window[cb] = (res) => {
+      fin();
+      const lista = (res && res.operadores) || [];
+      if (lista.some(x => String(x).trim().toLowerCase() === nombre.toLowerCase())) {
+        btnOk.disabled = false;
+        sector.operadores = lista;
+        if (sector === currentSector) { refrescarOperadores(lista.find(x => String(x).trim().toLowerCase() === nombre.toLowerCase())); toggleAddOp(false); }
+      } else reintentar();
+    };
+    sc.onerror = () => { fin(); reintentar(); };
+    sc.src = sector.scriptUrl + "?action=config&callback=" + cb + "&t=" + Date.now();
+    document.head.appendChild(sc);
   };
-  sc.onerror = () => {
-    if (terminado) return;
-    fin();
-    msg.style.color = "";
-    msg.textContent = "No se pudo conectar con la planilla. Revisá la conexión e intentá de nuevo.";
-  };
-  sc.src = sector.scriptUrl + "?" + new URLSearchParams({ action: "agregarOperador", nombre, callback: cb }).toString();
-  document.head.appendChild(sc);
-  setTimeout(() => {
-    if (!terminado) { fin(); msg.style.color = ""; msg.textContent = "La planilla tardó demasiado en responder. Revisá si se guardó antes de repetirlo."; }
-  }, 15000);
+  setTimeout(verificar, 2000);
 }
 
 // ─── FORMULARIO ───────────────────────────────────────────
