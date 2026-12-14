@@ -814,10 +814,36 @@ function agregarOperador() {
   const existente = currentSector.operadores.find(x => x.toLowerCase() === nombre.toLowerCase());
   if (existente) { msg.textContent = "Ese operador ya está en la lista."; refrescarOperadores(existente); return; }
   if (!confirm('¿Agregar a "' + nombre + '" como operador del sector?')) return;
-  fetch(currentSector.scriptUrl + "?" + new URLSearchParams({ action: "agregarOperador", nombre }).toString(), { mode: "no-cors" }).catch(() => {});
-  currentSector.operadores.push(nombre);
-  refrescarOperadores(nombre);
-  toggleAddOp(false);
+
+  msg.style.color = "#555";
+  msg.textContent = "Guardando en la planilla...";
+  const sector = currentSector;
+  // JSONP: así la app se entera si el script realmente guardó
+  const cb = "cbAdd_" + Date.now();
+  const sc = document.createElement("script");
+  let terminado = false;
+  const fin = () => { terminado = true; delete window[cb]; sc.remove(); };
+  window[cb] = (res) => {
+    fin();
+    if (res && res.ok) {
+      if (!sector.operadores.some(x => x.toLowerCase() === nombre.toLowerCase())) sector.operadores.push(nombre);
+      if (sector === currentSector) { refrescarOperadores(nombre); toggleAddOp(false); }
+    } else {
+      msg.style.color = "";
+      msg.textContent = "No se pudo guardar en la planilla: " + ((res && res.error) || "el script no respondió bien") + ". Avisá a IT.";
+    }
+  };
+  sc.onerror = () => {
+    if (terminado) return;
+    fin();
+    msg.style.color = "";
+    msg.textContent = "No se pudo conectar con la planilla. Revisá la conexión e intentá de nuevo.";
+  };
+  sc.src = sector.scriptUrl + "?" + new URLSearchParams({ action: "agregarOperador", nombre, callback: cb }).toString();
+  document.head.appendChild(sc);
+  setTimeout(() => {
+    if (!terminado) { fin(); msg.style.color = ""; msg.textContent = "La planilla tardó demasiado en responder. Revisá si se guardó antes de repetirlo."; }
+  }, 15000);
 }
 
 // ─── FORMULARIO ───────────────────────────────────────────
