@@ -809,7 +809,7 @@ function toggleAddOp(mostrar) {
 function agregarOperador() {
   const inp = document.getElementById("inp-nuevo-op");
   const msg = document.getElementById("add-op-msg");
-  const nombre = inp.value.trim().replace(/\s+/g, " ");
+  const nombre = inp.value.trim().replace(/\s+/g, " ").toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
   if (nombre.length < 3) { msg.textContent = "Escribí el apellido y nombre."; return; }
   const existente = currentSector.operadores.find(x => x.toLowerCase() === nombre.toLowerCase());
   if (existente) { msg.textContent = "Ese operador ya está en la lista."; refrescarOperadores(existente); return; }
