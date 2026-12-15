@@ -815,16 +815,21 @@ function agregarOperador() {
   if (existente) { msg.textContent = "Ese operador ya está en la lista."; refrescarOperadores(existente); return; }
   if (!confirm('¿Agregar a "' + nombre + '" como operador del sector?')) return;
 
-  msg.style.color = "#555";
-  msg.textContent = "Guardando en la planilla...";
   const sector = currentSector;
-  const btnOk = document.querySelector(".add-op-ok");
-  btnOk.disabled = true;
-
-  // 1) Enviar el pedido (no importa el formato de la respuesta)
+  // 1) Enviar a la planilla
   fetch(sector.scriptUrl + "?" + new URLSearchParams({ action: "agregarOperador", nombre }).toString(), { mode: "no-cors" }).catch(() => {});
+  // 2) Mostrarlo ya en la lista
+  sector.operadores.push(nombre);
+  refrescarOperadores(nombre);
+  toggleAddOp(false);
+  const aviso = document.createElement("div");
+  aviso.className = "add-op-msg";
+  aviso.style.color = "#555";
+  aviso.textContent = "Guardando en la planilla...";
+  const box = document.getElementById("add-op-box");
+  box.parentNode.appendChild(aviso);
 
-  // 2) Verificar leyendo la planilla: solo se confirma si el nombre realmente está
+  // 3) Verificar en segundo plano (la planilla tarda unos segundos en reflejarlo)
   let intentos = 0;
   const verificar = () => {
     intentos++;
@@ -832,27 +837,24 @@ function agregarOperador() {
     const sc = document.createElement("script");
     const fin = () => { delete window[cb]; sc.remove(); };
     const reintentar = () => {
-      if (intentos < 4) setTimeout(verificar, 2000);
-      else {
-        btnOk.disabled = false;
-        msg.style.color = "";
-        msg.textContent = "No se pudo confirmar que se guardó en la planilla. Revisá la hoja Datos antes de repetirlo.";
-      }
+      if (intentos < 10) { setTimeout(verificar, 3000); return; }
+      aviso.style.color = "";
+      aviso.textContent = '"' + nombre + '" no se pudo confirmar en la planilla. Revisá la hoja Datos.';
     };
     window[cb] = (res) => {
       fin();
       const lista = (res && res.operadores) || [];
       if (lista.some(x => String(x).trim().toLowerCase() === nombre.toLowerCase())) {
-        btnOk.disabled = false;
-        sector.operadores = lista;
-        if (sector === currentSector) { refrescarOperadores(lista.find(x => String(x).trim().toLowerCase() === nombre.toLowerCase())); toggleAddOp(false); }
+        aviso.style.color = "#2e7d32";
+        aviso.textContent = '✓ "' + nombre + '" guardado en la planilla';
+        setTimeout(() => aviso.remove(), 4000);
       } else reintentar();
     };
     sc.onerror = () => { fin(); reintentar(); };
     sc.src = sector.scriptUrl + "?action=config&callback=" + cb + "&t=" + Date.now();
     document.head.appendChild(sc);
   };
-  setTimeout(verificar, 2000);
+  setTimeout(verificar, 3000);
 }
 
 // ─── FORMULARIO ───────────────────────────────────────────
