@@ -837,9 +837,9 @@ function agregarOperador() {
     const sc = document.createElement("script");
     const fin = () => { delete window[cb]; sc.remove(); };
     const reintentar = () => {
-      if (intentos < 10) { setTimeout(verificar, 3000); return; }
+      if (intentos < 20) { setTimeout(verificar, 4000); return; }
       aviso.style.color = "";
-      aviso.textContent = '"' + nombre + '" no se pudo confirmar en la planilla. Revisá la hoja Datos.';
+      aviso.textContent = 'No pude confirmar que "' + nombre + '" se guardó. Revisá la hoja Datos; si no está, el script de este sector no está actualizado.';
     };
     window[cb] = (res) => {
       fin();
