@@ -757,14 +757,36 @@ function volverASector() {
 
 
 // ─── OPERADORES: leer de la planilla y agregar nuevos ─────
-function cargarOperadoresRemotos(sector) {
-  // Lee paneles, puestos y operadores del Sheet (JSONP). Si falla, queda la lista fija.
+function estadoLista(txt, color) {
+  let el = document.getElementById("estado-lista");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "estado-lista";
+    el.style.cssText = "font-size:12px;padding:6px 20px 0;";
+    const card = document.getElementById("sel-operador").closest(".card") || document.getElementById("sel-operador").parentNode.parentNode;
+    card.appendChild(el);
+  }
+  el.style.color = color || "#757575";
+  el.textContent = txt;
+}
+
+function cargarOperadoresRemotos(sector, intento) {
+  // Lee paneles, puestos y operadores del Sheet (JSONP). Si falla, queda la lista de respaldo.
+  intento = intento || 1;
+  if (intento === 1) estadoLista("Actualizando lista desde la planilla...");
   const cb = "cbCfg_" + Date.now();
   const sc = document.createElement("script");
-  const limpiar = () => { delete window[cb]; sc.remove(); };
+  let listo = false;
+  const limpiar = () => { listo = true; delete window[cb]; sc.remove(); };
+  const fallo = () => {
+    if (sector !== currentSector) return;
+    if (intento < 3) { estadoLista("Reintentando leer la planilla..."); setTimeout(() => cargarOperadoresRemotos(sector, intento + 1), 1500); }
+    else estadoLista("No se pudo actualizar desde la planilla: puede faltar algún dato nuevo. Volvé a entrar al sector.", "#E65100");
+  };
   window[cb] = (res) => {
     limpiar();
-    if (sector !== currentSector || !res || !Array.isArray(res.paneles) || !res.paneles.length) return;
+    if (sector !== currentSector) return;
+    if (!res || !Array.isArray(res.paneles) || !res.paneles.length) { fallo(); return; }
     sector.paneles = res.paneles;
     sector.puestos = res.puestos || {};
     if (Array.isArray(res.operadores) && res.operadores.length) sector.operadores = res.operadores;
@@ -780,11 +802,13 @@ function cargarOperadoresRemotos(sector) {
       if (puestoAct && (sector.puestos[panelAct] || []).includes(puestoAct)) selPuesto.value = puestoAct;
     }
     refrescarOperadores(opAct);
+    estadoLista("✓ Lista actualizada desde la planilla", "#2e7d32");
+    setTimeout(() => { const e = document.getElementById("estado-lista"); if (e && e.textContent.startsWith("✓")) e.textContent = ""; }, 3000);
   };
-  sc.onerror = limpiar;
-  sc.src = sector.scriptUrl + "?action=config&callback=" + cb;
+  sc.onerror = () => { if (listo) return; limpiar(); fallo(); };
+  sc.src = sector.scriptUrl + "?action=config&callback=" + cb + "&t=" + Date.now();
   document.head.appendChild(sc);
-  setTimeout(() => { if (window[cb]) limpiar(); }, 10000);
+  setTimeout(() => { if (!listo) { limpiar(); fallo(); } }, 20000);
 }
 
 function refrescarOperadores(seleccionado) {
